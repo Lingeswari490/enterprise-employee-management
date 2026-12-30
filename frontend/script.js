@@ -1,5 +1,16 @@
 
 const API_URL = "http://localhost:8080/api/employees";
+const AUTH_URL = "http://localhost:8080/api/auth";
+
+// HTML elements
+const authSection = document.getElementById("authSection");
+const employeeSection = document.getElementById("employeeSection");
+
+const registerForm = document.getElementById("registerForm");
+const loginForm = document.getElementById("loginForm");
+const authMessage = document.getElementById("authMessage");
+
+const logoutButton = document.getElementById("logoutButton");
 
 const employeeForm = document.getElementById("employeeForm");
 const employeeTable = document.getElementById("employeeTable");
@@ -8,16 +19,129 @@ const cancelButton = document.getElementById("cancelButton");
 
 let editingId = null;
 
-// Load and display employees
+// Get saved JWT token
+function getToken() {
+    return localStorage.getItem("jwtToken");
+}
+
+// Show authenticated employee section
+function showEmployeeSection() {
+    authSection.style.display = "none";
+    employeeSection.style.display = "block";
+    loadEmployees();
+}
+
+// Show login and registration section
+function showAuthSection() {
+    authSection.style.display = "block";
+    employeeSection.style.display = "none";
+    employeeTable.innerHTML = "";
+}
+
+// Common headers for protected requests
+function getAuthHeaders() {
+    return {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + getToken()
+    };
+}
+
+// User registration
+registerForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const user = {
+        name: document.getElementById("registerName").value,
+        email: document.getElementById("registerEmail").value,
+        password: document.getElementById("registerPassword").value
+    };
+
+    try {
+        const response = await fetch(`${AUTH_URL}/register`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(user)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Registration failed");
+        }
+
+        authMessage.textContent = "Registration successful! Please log in.";
+        authMessage.style.color = "green";
+
+        registerForm.reset();
+
+    } catch (error) {
+        authMessage.textContent = error.message;
+        authMessage.style.color = "red";
+    }
+});
+
+// User login
+loginForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const credentials = {
+        email: document.getElementById("loginEmail").value.trim(),
+        password: document.getElementById("loginPassword").value
+    };
+
+    try {
+        const response = await fetch(`${AUTH_URL}/login`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(credentials)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Login failed");
+        }
+
+        // Save JWT token
+        localStorage.setItem("jwtToken", result.token);
+
+        loginForm.reset();
+        authMessage.textContent = "";
+
+        alert("Login successful!");
+
+        showEmployeeSection();
+
+    } catch (error) {
+        authMessage.textContent = error.message;
+        authMessage.style.color = "red";
+    }
+});
+
+// Load employees
 async function loadEmployees() {
     try {
-        const response = await fetch(API_URL);
+        const response = await fetch(API_URL, {
+            method: "GET",
+            headers: getAuthHeaders()
+        });
+
+        if (response.status === 401) {
+            logout();
+            alert("Session expired. Please log in again.");
+            return;
+        }
 
         if (!response.ok) {
             throw new Error("Failed to load employees");
         }
 
         const employees = await response.json();
+
         employeeTable.innerHTML = "";
 
         employees.forEach(employee => {
@@ -40,17 +164,21 @@ async function loadEmployees() {
             const editButton = document.createElement("button");
             editButton.textContent = "Edit";
             editButton.type = "button";
-            editButton.addEventListener("click", () => editEmployee(employee));
+            editButton.addEventListener("click", () => {
+                editEmployee(employee);
+            });
 
             const deleteButton = document.createElement("button");
             deleteButton.textContent = "Delete";
             deleteButton.type = "button";
-            deleteButton.addEventListener("click", () => deleteEmployee(employee.id));
+            deleteButton.addEventListener("click", () => {
+                deleteEmployee(employee.id);
+            });
 
             actionsCell.appendChild(editButton);
             actionsCell.appendChild(deleteButton);
-            row.appendChild(actionsCell);
 
+            row.appendChild(actionsCell);
             employeeTable.appendChild(row);
         });
 
@@ -68,6 +196,7 @@ employeeForm.addEventListener("submit", async function(event) {
         id: editingId !== null
             ? editingId
             : Number(document.getElementById("id").value),
+
         name: document.getElementById("name").value,
         email: document.getElementById("email").value,
         department: document.getElementById("department").value,
@@ -81,15 +210,19 @@ employeeForm.addEventListener("submit", async function(event) {
             isEditing ? `${API_URL}/${editingId}` : API_URL,
             {
                 method: isEditing ? "PUT" : "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
+                headers: getAuthHeaders(),
                 body: JSON.stringify(employee)
             }
         );
 
+        if (response.status === 401) {
+            logout();
+            alert("Please log in again.");
+            return;
+        }
+
         if (!response.ok) {
-            throw new Error("Request failed");
+            throw new Error("Employee save failed");
         }
 
         alert(isEditing
@@ -105,14 +238,15 @@ employeeForm.addEventListener("submit", async function(event) {
     }
 });
 
-// Fill form for editing
+// Edit employee
 function editEmployee(employee) {
     editingId = employee.id;
 
     document.getElementById("id").value = employee.id;
     document.getElementById("name").value = employee.name;
     document.getElementById("email").value = employee.email;
-    document.getElementById("department").value = employee.department ?? "";
+    document.getElementById("department").value =
+        employee.department ?? "";
     document.getElementById("salary").value = employee.salary;
 
     document.getElementById("id").readOnly = true;
@@ -129,8 +263,15 @@ async function deleteEmployee(id) {
 
     try {
         const response = await fetch(`${API_URL}/${id}`, {
-            method: "DELETE"
+            method: "DELETE",
+            headers: getAuthHeaders()
         });
+
+        if (response.status === 401) {
+            logout();
+            alert("Please log in again.");
+            return;
+        }
 
         if (!response.ok) {
             throw new Error("Delete failed");
@@ -145,7 +286,7 @@ async function deleteEmployee(id) {
     }
 }
 
-// Cancel editing and reset form
+// Reset employee form
 function resetForm() {
     employeeForm.reset();
     editingId = null;
@@ -156,7 +297,25 @@ function resetForm() {
     cancelButton.style.display = "none";
 }
 
+// Cancel editing
 cancelButton.addEventListener("click", resetForm);
 
-// Load employees when page opens
-loadEmployees();
+// Logout
+function logout() {
+    localStorage.removeItem("jwtToken");
+    resetForm();
+    showAuthSection();
+}
+
+// Logout button
+logoutButton.addEventListener("click", function() {
+    logout();
+    alert("Logged out successfully!");
+});
+
+// Check login when page opens
+if (getToken()) {
+    showEmployeeSection();
+} else {
+    showAuthSection();
+}
