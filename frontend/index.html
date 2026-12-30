@@ -1,0 +1,73 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Employee Management System</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>Employee Management System</h1>
+
+        <h2>Add / Update Employee</h2>
+
+        <form id="employeeForm">
+
+            <input type="number" id="id"
+                   placeholder="Employee ID" required>
+
+            <input type="text" id="name"
+                   placeholder="Employee Name" required>
+
+            <input type="email" id="email"
+                   placeholder="Email" required>
+
+            <input type="text" id="department"
+                   placeholder="Department">
+
+            <input type="number" id="salary"
+                   placeholder="Salary" min="0" required>
+
+            <button type="submit" id="submitButton">
+                Add Employee
+            </button>
+
+            <button type="button" id="cancelButton"
+                    style="display:none;">
+                Cancel Edit
+            </button>
+
+        </form>
+
+        <h2>Employee List</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Department</th>
+                    <th>Salary</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody id="employeeTable">
+                <!-- Employee records appear here -->
+            </tbody>
+        </table>
+
+    </div>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
